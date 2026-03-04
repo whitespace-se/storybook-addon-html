@@ -1,6 +1,7 @@
 import { useChannel, useEffect } from 'storybook/preview-api';
 import type { DecoratorFunction } from 'storybook/internal/types';
 import { EVENTS } from './constants';
+import { extractCSS } from './css-extractor';
 import type { Parameters } from './types';
 
 const DEFAULT_ROOT_SELECTOR = '#storybook-root, #root';
@@ -156,7 +157,17 @@ export const withHTML: DecoratorFunction = (storyFn, context) => {
     // manager panel, and only while the panel is open.
     const timer = window.setTimeout(() => {
       const code = getCode(context.canvasElement as ParentNode | undefined, parameters);
-      emit(EVENTS.CODE_UPDATE, { code });
+
+      let css = '';
+      if (parameters.css?.enabled) {
+        const rootSelector = parameters.root || DEFAULT_ROOT_SELECTOR;
+        const root = getRootElement(context.canvasElement as ParentNode | undefined, rootSelector);
+        if (root) {
+          css = extractCSS(root, parameters.css);
+        }
+      }
+
+      emit(EVENTS.CODE_UPDATE, { code, css, options: parameters });
     }, 0);
 
     return () => {
