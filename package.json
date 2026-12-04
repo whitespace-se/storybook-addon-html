@@ -52,9 +52,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
-    "@storybook/addon-docs": "^10.2.8",
+    "@storybook/addon-docs": "^11.0.2",
     "@storybook/icons": "^2.0.1",
-    "@storybook/react-vite": "^10.2.8",
+    "@storybook/react-vite": "^11.0.2",
     "@types/node": "^20.19.33",
     "@types/react": "^18.3.28",
     "@types/react-dom": "^18.3.7",
@@ -65,13 +65,13 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
     "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-storybook": "^10.2.8",
+    "eslint-plugin-storybook": "^11.0.2",
     "npm-run-all2": "^8.0.4",
     "prettier": "^3.7.1",
     "prompts": "^2.4.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "storybook": "^10.2.8",
+    "storybook": "^11.0.2",
     "ts-dedent": "^2.2.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
@@ -81,7 +81,7 @@
   },
   "peerDependencies": {
     "prettier": "^3.7.1",
-    "storybook": "^10"
+    "storybook": "^10 || ^11"
   },
   "publishConfig": {
     "access": "public"
