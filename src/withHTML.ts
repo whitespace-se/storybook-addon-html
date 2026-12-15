@@ -35,10 +35,90 @@ function getRootElement(canvas: ParentNode | undefined, rootSelector: string | u
   return queryRoot(canvas, DEFAULT_ROOT_SELECTOR);
 }
 
+function shouldRemoveAttribute(
+  removeAttributes: NonNullable<Parameters['removeAttributes']>,
+  attribute: Attr,
+  element: Element,
+) {
+  if (Array.isArray(removeAttributes)) {
+    const name = attribute.name.toLowerCase();
+    return removeAttributes.some((candidate) => candidate.toLowerCase() === name);
+  }
+
+  if (removeAttributes instanceof RegExp) {
+    // Reset in case the RegExp has the global or sticky flag
+    removeAttributes.lastIndex = 0;
+    return removeAttributes.test(attribute.name);
+  }
+
+  if (typeof removeAttributes === 'function') {
+    return removeAttributes(attribute.name, attribute.value, element);
+  }
+
+  return false;
+}
+
+function getDescendantElements(parent: ParentNode): Element[] {
+  return Array.from(parent.querySelectorAll('*')).flatMap((element) =>
+    // innerHTML also serializes <template> contents, which querySelectorAll skips
+    element instanceof HTMLTemplateElement ? [element, ...getDescendantElements(element.content)] : [element],
+  );
+}
+
+/**
+ * Serializes the root element's children after applying attribute options.
+ *
+ * Works on a copy of the root imported into an inert document, so the
+ * rendered story is never modified and no scripts or custom element
+ * constructors are run.
+ */
+function getProcessedHTML(root: Element, parameters: Parameters) {
+  const { removeAttributes, collapseEmptyAttributes } = parameters;
+  const inertDocument = document.implementation.createHTMLDocument('');
+  const clone = inertDocument.importNode(root, true);
+  // A unique placeholder value lets us find empty attributes in the
+  // serialized output without touching text or other attribute values
+  // that happen to contain `=""`.
+  const emptyValuePlaceholder = `storybook-addon-html-empty-${Math.random().toString(36).slice(2)}`;
+  let hasEmptyAttributes = false;
+
+  for (const element of getDescendantElements(clone)) {
+    for (const attribute of Array.from(element.attributes)) {
+      if (removeAttributes) {
+        try {
+          if (shouldRemoveAttribute(removeAttributes, attribute, element)) {
+            element.removeAttributeNode(attribute);
+            continue;
+          }
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      if (collapseEmptyAttributes && attribute.value === '') {
+        attribute.value = emptyValuePlaceholder;
+        hasEmptyAttributes = true;
+      }
+    }
+  }
+
+  const code = clone.innerHTML;
+
+  return hasEmptyAttributes ? code.split(`="${emptyValuePlaceholder}"`).join('') : code;
+}
+
 function getCode(canvas: ParentNode | undefined, parameters: Parameters) {
   const root = getRootElement(canvas, parameters.root);
-  let code = root ? root.innerHTML : `${parameters.root || DEFAULT_ROOT_SELECTOR} not found.`;
-  const { removeEmptyComments, removeComments, transform } = parameters;
+  const { removeEmptyComments, removeComments, removeAttributes, collapseEmptyAttributes, transform } = parameters;
+  let code: string;
+
+  if (!root) {
+    code = `${parameters.root || DEFAULT_ROOT_SELECTOR} not found.`;
+  } else if (removeAttributes || collapseEmptyAttributes) {
+    code = getProcessedHTML(root, parameters);
+  } else {
+    code = root.innerHTML;
+  }
 
   if (removeEmptyComments) {
     code = code.replace(/<!--\s*-->/g, '');

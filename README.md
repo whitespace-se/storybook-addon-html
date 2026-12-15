@@ -108,6 +108,42 @@ export const parameters = {
 };
 ```
 
+### `removeAttributes`
+
+Remove attributes from captured HTML, e.g. attributes added by your framework such as Angular's `_ngcontent-*` and `ng-reflect-*`. Pass one of:
+
+- an array of attribute names (case-insensitive)
+- a `RegExp` tested against each attribute name
+- a function `(name, value, element) => boolean` that returns `true` for attributes to remove
+
+```ts
+export const parameters = {
+  html: {
+    removeAttributes: ['data-testid'],
+    // or
+    removeAttributes: /^(_ngcontent|_nghost|ng-reflect)/,
+    // or
+    removeAttributes: (name, value, element) => element.tagName === 'BUTTON' && name.startsWith('data-'),
+  },
+};
+```
+
+Attributes are removed from a copy of the story's HTML, so the rendered story is not affected.
+
+### `collapseEmptyAttributes`
+
+Render attributes with an empty value as bare attributes, e.g. `<input checked>` instead of `<input checked="">`. This applies to every attribute whose value is empty (so `alt=""` becomes `alt`, which means the same thing in HTML). Text and other attribute values that contain `=""` are left as they are.
+
+```ts
+export const parameters = {
+  html: {
+    collapseEmptyAttributes: true,
+  },
+};
+```
+
+`removeAttributes` and `collapseEmptyAttributes` are applied first, then `removeEmptyComments`, `removeComments` and `transform`.
+
 ### `highlighter`
 
 Configure syntax highlighter rendering in the panel.
