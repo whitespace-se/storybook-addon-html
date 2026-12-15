@@ -6,7 +6,7 @@ This addon for Storybook adds a panel tab that displays the rendered HTML for ea
 
 ## Requirements
 
-### Storybook 10.x
+### Storybook 10.x and 11.x
 
 Use this version of the addon.
 
