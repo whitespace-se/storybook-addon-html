@@ -107,6 +107,20 @@ export const parameters = {
 };
 ```
 
+### `panelTitle`
+
+Change the title of the panel tab.
+
+```ts
+export const parameters = {
+  html: {
+    panelTitle: 'Markup', // default: 'HTML'
+  },
+};
+```
+
+Set it in `.storybook/preview.ts` to rename the tab for all stories.
+
 ### `disable`
 
 Hide/disable the panel for a story.

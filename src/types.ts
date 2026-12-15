@@ -1,5 +1,6 @@
 export interface Parameters {
   disable?: boolean;
+  panelTitle?: string;
   highlighter?: {
     showLineNumbers?: boolean;
     wrapLines?: boolean;

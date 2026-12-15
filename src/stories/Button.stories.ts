@@ -56,3 +56,14 @@ export const Small: Story = {
     label: 'Button',
   },
 };
+
+export const CustomPanelTitle: Story = {
+  args: {
+    label: 'Button',
+  },
+  parameters: {
+    html: {
+      panelTitle: 'Markup',
+    },
+  },
+};
