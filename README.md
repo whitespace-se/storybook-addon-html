@@ -160,3 +160,9 @@ export const parameters = {
   },
 };
 ```
+
+The HTML is not captured at all for stories where the panel is disabled.
+
+## Performance
+
+The HTML is formatted with Prettier in the manager, and only while the HTML panel is the selected panel. Prettier is not loaded in the preview iframe, and stories render without any formatting work while another panel is open. When you switch to the HTML panel, the current HTML is formatted and shown.

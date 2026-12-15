@@ -12,6 +12,6 @@ export interface Parameters {
 }
 
 export interface CodeUpdatePayload {
+  /** Raw (unformatted) HTML, after comment removal and `transform` have been applied. */
   code: string;
-  options: Parameters;
 }
