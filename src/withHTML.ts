@@ -7,21 +7,39 @@ import type { Parameters } from './types';
 
 const DEFAULT_ROOT_SELECTOR = '#storybook-root, #root';
 
-function getRootElement(canvas: ParentNode | undefined, rootSelector: string) {
-  if (typeof (canvas as ParentNode | undefined)?.querySelector === 'function') {
-    const root = canvas?.querySelector(rootSelector);
+function queryRoot(canvas: ParentNode | undefined, selector: string) {
+  try {
+    if (typeof canvas?.querySelector === 'function') {
+      const root = canvas.querySelector(selector);
+      if (root) {
+        return root;
+      }
+    }
+
+    return document.querySelector(selector);
+  } catch (error) {
+    // Invalid selector
+    console.error(error);
+    return null;
+  }
+}
+
+function getRootElement(canvas: ParentNode | undefined, rootSelector: string | undefined) {
+  if (rootSelector && rootSelector !== DEFAULT_ROOT_SELECTOR) {
+    const root = queryRoot(canvas, rootSelector);
     if (root) {
       return root;
     }
+    // The custom root wasn't rendered (e.g. a story without the wrapping decorator),
+    // fall back to the default root instead of showing an error.
   }
 
-  return document.querySelector(rootSelector);
+  return queryRoot(canvas, DEFAULT_ROOT_SELECTOR);
 }
 
 function getCode(canvas: ParentNode | undefined, parameters: Parameters) {
-  const rootSelector = parameters.root || DEFAULT_ROOT_SELECTOR;
-  const root = getRootElement(canvas, rootSelector);
-  let code = root ? root.innerHTML : `${rootSelector} not found.`;
+  const root = getRootElement(canvas, parameters.root);
+  let code = root ? root.innerHTML : `${parameters.root || DEFAULT_ROOT_SELECTOR} not found.`;
   const { removeEmptyComments, removeComments, transform } = parameters;
 
   if (removeEmptyComments) {

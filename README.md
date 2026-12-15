@@ -56,6 +56,34 @@ export const parameters = {
 };
 ```
 
+If no element matches the `root` selector in a story, the addon falls back to the default root, so the panel still shows the story's HTML.
+
+#### Showing only the story's HTML (ignoring decorators)
+
+The panel shows everything rendered in the canvas, including markup added by decorators. To leave the decorator markup out, give the element that wraps the story an id or class and point `root` at it:
+
+```tsx
+// .storybook/preview.tsx
+const preview: Preview = {
+  decorators: [
+    (Story) => (
+      <div className="my-layout">
+        <div id="story-wrapper">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
+  parameters: {
+    html: {
+      root: '#story-wrapper',
+    },
+  },
+};
+```
+
+Stories that are rendered without the wrapper (for example stories that skip the decorator) fall back to the default root.
+
 ### `removeComments`
 
 Remove comments from captured HTML. Set to `true` for all comments, or pass a `RegExp` to remove matching comments only.
