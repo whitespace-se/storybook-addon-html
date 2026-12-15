@@ -2,6 +2,7 @@ import { useChannel, useEffect } from 'storybook/preview-api';
 import type { DecoratorFunction } from 'storybook/internal/types';
 import { EVENTS } from './constants';
 import { extractCSS } from './css-extractor';
+import { formatCss } from './formatHtml';
 import type { Parameters } from './types';
 
 const DEFAULT_ROOT_SELECTOR = '#storybook-root, #root';
@@ -155,7 +156,7 @@ export const withHTML: DecoratorFunction = (storyFn, context) => {
 
     // Only the raw HTML is sent; formatting with Prettier happens lazily in the
     // manager panel, and only while the panel is open.
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
       const code = getCode(context.canvasElement as ParentNode | undefined, parameters);
 
       let css = '';
@@ -163,7 +164,7 @@ export const withHTML: DecoratorFunction = (storyFn, context) => {
         const rootSelector = parameters.root || DEFAULT_ROOT_SELECTOR;
         const root = getRootElement(context.canvasElement as ParentNode | undefined, rootSelector);
         if (root) {
-          css = extractCSS(root, parameters.css);
+          css = await formatCss(extractCSS(root, parameters.css));
         }
       }
 

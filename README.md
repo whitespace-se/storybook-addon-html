@@ -1,8 +1,8 @@
 # Storybook Addon HTML
 
-This addon for Storybook adds a panel tab that displays the rendered HTML for each story.
+This addon for Storybook adds a panel tab that displays the rendered HTML and, optionally, extracted CSS for each story.
 
-![Animated preview](https://raw.githubusercontent.com/whitespace-se/storybook-addon-html/master/image.gif)
+![Animated preview](https://raw.githubusercontent.com/whitespace-se/storybook-addon-html/main/image.gif)
 
 ## Requirements
 
@@ -43,6 +43,36 @@ export default config;
 ## Usage
 
 All options are configured under the `html` story parameter.
+
+### `css`
+
+CSS extraction is opt-in. Enable it per story, component, or globally to show CSS and
+combined HTML + CSS views in the panel.
+
+```ts
+export const parameters = {
+  html: {
+    css: {
+      enabled: true, // default: false
+      includeCustomProperties: true, // default: false
+      includeMediaQueries: true, // default: true
+      includeLayerRules: true, // default: true
+      includeFontFace: false, // default: false
+      includeKeyframes: false, // default: false
+      transform: (css: string) => css, // optional, runs before formatting
+    },
+  },
+};
+```
+
+Matching ignores pseudo-classes and pseudo-elements, so rules for states such as
+`:hover` and `::before` are included even when inactive. This can include extra
+rules. Styles inherited from ancestors outside the captured root, such as `body`
+font and color, are not extracted; add them to the snippet separately. Cross-origin
+stylesheets that the browser does not allow access to are also omitted. Custom
+property extraction includes `:root` and `*` rules containing only custom properties;
+font-face extraction includes all accessible top-level `@font-face` rules, and
+keyframes are included only when referenced by an element's current computed style.
 
 ### `root`
 

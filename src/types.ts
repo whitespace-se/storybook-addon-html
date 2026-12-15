@@ -7,7 +7,6 @@ export interface CSSParameters {
   includeFontFace?: boolean;
   includeKeyframes?: boolean;
   includeLayerRules?: boolean;
-  scoping?: string | false;
   transform?: (css: string) => string;
 }
 

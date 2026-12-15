@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { AddonPanel, SyntaxHighlighter } from 'storybook/internal/components';
 import { useAddonState, useChannel, useParameter, useStorybookApi, useStorybookState } from 'storybook/manager-api';
+import { styled } from 'storybook/theming/emotion';
 import { ADDON_ID, EVENTS, PANEL_ID, PARAM_KEY } from '../constants';
 import { formatHtml } from '../formatHtml';
 import type { CodeUpdatePayload, Parameters } from '../types';
@@ -34,13 +35,17 @@ function getCombinedCode(html: string, css: string): string {
   return `<style>\n${css}</style>\n\n${html}`;
 }
 
-const tabBarStyle: React.CSSProperties = {
+const TabBar = styled.div(({ theme }) => ({
   display: 'flex',
   gap: 0,
   borderBottom: '1px solid var(--color-border-muted-default, #e0e0e0)',
   padding: '0 8px',
-  backgroundColor: 'var(--color-bg-base, transparent)',
-};
+  backgroundColor: theme.background.content,
+  position: 'sticky',
+  top: 0,
+  zIndex: 1,
+  flexShrink: 0,
+}));
 
 const tabBaseStyle: React.CSSProperties = {
   padding: '6px 12px',
@@ -107,6 +112,7 @@ export const Panel = memo(function Panel({ active = false }: PanelProps) {
   const parameters = useParameter<Parameters>(PARAM_KEY, DEFAULT_PARAMETERS);
   const { highlighter: { showLineNumbers = false, wrapLines = true } = {} } = parameters;
   const cssEnabled = parameters.css?.enabled === true;
+  const activeViewMode = cssEnabled ? viewMode : 'html';
 
   const setViewMode = useCallback(
     (mode: ViewMode) => {
@@ -118,7 +124,7 @@ export const Panel = memo(function Panel({ active = false }: PanelProps) {
   const formattedHtml = formatted.source === code ? formatted.code : code;
 
   const displayCode = useMemo(() => {
-    switch (viewMode) {
+    switch (activeViewMode) {
       case 'css':
         return css || '/* No CSS extracted */';
       case 'combined':
@@ -126,15 +132,16 @@ export const Panel = memo(function Panel({ active = false }: PanelProps) {
       default:
         return formattedHtml;
     }
-  }, [viewMode, formattedHtml, css]);
+  }, [activeViewMode, formattedHtml, css]);
 
-  const language = viewMode === 'css' ? 'css' : 'html';
+  const language = activeViewMode === 'css' ? 'css' : 'html';
+  const lineNumberWidth = `${String(displayCode.split('\n').length).length}.25em`;
 
   return (
     <AddonPanel active={active}>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         {cssEnabled && (
-          <div style={tabBarStyle}>
+          <TabBar>
             {(['html', 'css', 'combined'] as const).map((tab) => (
               <button
                 key={tab}
@@ -145,7 +152,7 @@ export const Panel = memo(function Panel({ active = false }: PanelProps) {
                 {tab.toUpperCase()}
               </button>
             ))}
-          </div>
+          </TabBar>
         )}
         <SyntaxHighlighter
           language={language}
@@ -154,6 +161,11 @@ export const Panel = memo(function Panel({ active = false }: PanelProps) {
           format={false}
           showLineNumbers={showLineNumbers}
           wrapLongLines={wrapLines}
+          lineProps={
+            showLineNumbers && wrapLines
+              ? { style: { display: 'block', paddingLeft: lineNumberWidth, textIndent: `-${lineNumberWidth}` } }
+              : undefined
+          }
         >
           {displayCode}
         </SyntaxHighlighter>

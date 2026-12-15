@@ -13,16 +13,65 @@ const DEFAULT_CSS_OPTIONS: Required<
   includeLayerRules: true,
 };
 
-/**
- * Check if any element in the subtree (or root itself) matches at least one
- * of the comma-separated selectors in `selectorText`.
- */
+// Replace each pseudo with a universal match, including functional pseudos whose
+// arguments may contain commas, nested functions, or state-dependent selectors.
+function selectorWithoutPseudos(selector: string): string {
+  let result = '';
+  let brackets = 0;
+  let quote = '';
+
+  for (let i = 0; i < selector.length; i++) {
+    const char = selector.charAt(i);
+    if (char === '\\') {
+      result += char + selector.charAt(++i);
+    } else if (quote) {
+      result += char;
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      result += char;
+    } else if (char === '[') {
+      brackets++;
+      result += char;
+    } else if (char === ']') {
+      brackets--;
+      result += char;
+    } else if (char === ':' && brackets === 0) {
+      if (selector.charAt(i + 1) === ':') i++;
+      while (/[\w-]/.test(selector.charAt(i + 1)) && i + 1 < selector.length) i++;
+      if (selector.charAt(i + 1) === '(') {
+        let depth = 1;
+        let innerQuote = '';
+        i += 2;
+        for (; i < selector.length && depth > 0; i++) {
+          const inner = selector.charAt(i);
+          if (inner === '\\') {
+            i++;
+          } else if (innerQuote) {
+            if (inner === innerQuote) innerQuote = '';
+          } else if (inner === '"' || inner === "'") {
+            innerQuote = inner;
+          } else if (inner === '(') {
+            depth++;
+          } else if (inner === ')') {
+            depth--;
+          }
+        }
+        i--;
+      }
+      result += ':where(*)';
+    } else {
+      result += char;
+    }
+  }
+
+  return result;
+}
+
 function elementMatchesSelector(root: Element, selectorText: string): boolean {
   try {
-    return selectorText.split(',').some((sel) => {
-      const trimmed = sel.trim();
-      return root.matches(trimmed) || root.querySelector(trimmed) !== null;
-    });
+    const selector = selectorWithoutPseudos(selectorText);
+    return root.matches(selector) || root.querySelector(selector) !== null;
   } catch {
     // Invalid selector — skip
     return false;
@@ -46,11 +95,11 @@ function isCustomPropertyRule(rule: CSSStyleRule): boolean {
 /**
  * Extract matching rules from a CSSMediaRule.
  */
-function extractMediaRuleMatches(root: Element, rule: CSSMediaRule): string[] {
+function extractMediaRuleMatches(root: Element, rule: CSSMediaRule, includeCustomProperties: boolean): string[] {
   const nested: string[] = [];
   for (const child of Array.from(rule.cssRules)) {
     if (child instanceof CSSStyleRule) {
-      if (elementMatchesSelector(root, child.selectorText)) {
+      if (isCustomPropertyRule(child) ? includeCustomProperties : elementMatchesSelector(root, child.selectorText)) {
         nested.push(child.cssText);
       }
     }
@@ -79,7 +128,7 @@ function extractLayerRuleMatches(
         nested.push(child.cssText);
       }
     } else if (child instanceof CSSMediaRule && options.includeMediaQueries) {
-      const mediaMatches = extractMediaRuleMatches(root, child);
+      const mediaMatches = extractMediaRuleMatches(root, child, options.includeCustomProperties);
       if (mediaMatches.length > 0) {
         nested.push(`@media ${child.conditionText} {\n${mediaMatches.join('\n')}\n}`);
       }
@@ -141,7 +190,7 @@ export function extractCSS(root: Element, cssParams: CSSParameters): string {
           addRule(rule.cssText);
         }
       } else if (rule instanceof CSSMediaRule && opts.includeMediaQueries) {
-        const nestedMatches = extractMediaRuleMatches(root, rule);
+        const nestedMatches = extractMediaRuleMatches(root, rule, opts.includeCustomProperties);
         if (nestedMatches.length > 0) {
           addRule(`@media ${rule.conditionText} {\n${nestedMatches.join('\n')}\n}`);
         }
