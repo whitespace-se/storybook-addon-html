@@ -1,28 +1,124 @@
 import { useChannel, useEffect } from 'storybook/preview-api';
 import type { DecoratorFunction } from 'storybook/internal/types';
-import { format as formatWithPrettier } from 'prettier/standalone';
-import htmlPlugin from 'prettier/plugins/html';
 import { EVENTS } from './constants';
 import type { Parameters } from './types';
 
 const DEFAULT_ROOT_SELECTOR = '#storybook-root, #root';
 
-function getRootElement(canvas: ParentNode | undefined, rootSelector: string) {
-  if (typeof (canvas as ParentNode | undefined)?.querySelector === 'function') {
-    const root = canvas?.querySelector(rootSelector);
+function queryRoot(canvas: ParentNode | undefined, selector: string) {
+  try {
+    if (typeof canvas?.querySelector === 'function') {
+      const root = canvas.querySelector(selector);
+      if (root) {
+        return root;
+      }
+    }
+
+    return document.querySelector(selector);
+  } catch (error) {
+    // Invalid selector
+    console.error(error);
+    return null;
+  }
+}
+
+function getRootElement(canvas: ParentNode | undefined, rootSelector: string | undefined) {
+  if (rootSelector && rootSelector !== DEFAULT_ROOT_SELECTOR) {
+    const root = queryRoot(canvas, rootSelector);
     if (root) {
       return root;
     }
+    // The custom root wasn't rendered (e.g. a story without the wrapping decorator),
+    // fall back to the default root instead of showing an error.
   }
 
-  return document.querySelector(rootSelector);
+  return queryRoot(canvas, DEFAULT_ROOT_SELECTOR);
+}
+
+function shouldRemoveAttribute(
+  removeAttributes: NonNullable<Parameters['removeAttributes']>,
+  attribute: Attr,
+  element: Element,
+) {
+  if (Array.isArray(removeAttributes)) {
+    const name = attribute.name.toLowerCase();
+    return removeAttributes.some((candidate) => candidate.toLowerCase() === name);
+  }
+
+  if (removeAttributes instanceof RegExp) {
+    // Reset in case the RegExp has the global or sticky flag
+    removeAttributes.lastIndex = 0;
+    return removeAttributes.test(attribute.name);
+  }
+
+  if (typeof removeAttributes === 'function') {
+    return removeAttributes(attribute.name, attribute.value, element);
+  }
+
+  return false;
+}
+
+function getDescendantElements(parent: ParentNode): Element[] {
+  return Array.from(parent.querySelectorAll('*')).flatMap((element) =>
+    // innerHTML also serializes <template> contents, which querySelectorAll skips
+    element instanceof HTMLTemplateElement ? [element, ...getDescendantElements(element.content)] : [element],
+  );
+}
+
+/**
+ * Serializes the root element's children after applying attribute options.
+ *
+ * Works on a copy of the root imported into an inert document, so the
+ * rendered story is never modified and no scripts or custom element
+ * constructors are run.
+ */
+function getProcessedHTML(root: Element, parameters: Parameters) {
+  const { removeAttributes, collapseEmptyAttributes } = parameters;
+  const inertDocument = document.implementation.createHTMLDocument('');
+  const clone = inertDocument.importNode(root, true);
+  // A unique placeholder value lets us find empty attributes in the
+  // serialized output without touching text or other attribute values
+  // that happen to contain `=""`.
+  const emptyValuePlaceholder = `storybook-addon-html-empty-${Math.random().toString(36).slice(2)}`;
+  let hasEmptyAttributes = false;
+
+  for (const element of getDescendantElements(clone)) {
+    for (const attribute of Array.from(element.attributes)) {
+      if (removeAttributes) {
+        try {
+          if (shouldRemoveAttribute(removeAttributes, attribute, element)) {
+            element.removeAttributeNode(attribute);
+            continue;
+          }
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      if (collapseEmptyAttributes && attribute.value === '') {
+        attribute.value = emptyValuePlaceholder;
+        hasEmptyAttributes = true;
+      }
+    }
+  }
+
+  const code = clone.innerHTML;
+
+  return hasEmptyAttributes ? code.split(`="${emptyValuePlaceholder}"`).join('') : code;
 }
 
 function getCode(canvas: ParentNode | undefined, parameters: Parameters) {
-  const rootSelector = parameters.root || DEFAULT_ROOT_SELECTOR;
-  const root = getRootElement(canvas, rootSelector);
-  let code = root ? root.innerHTML : `${rootSelector} not found.`;
-  const { removeEmptyComments, removeComments, transform } = parameters;
+  const root = getRootElement(canvas, parameters.root);
+  const { removeEmptyComments, removeComments, removeAttributes, collapseEmptyAttributes, transform } = parameters;
+  let code: string;
+
+  if (!root) {
+    code = `${parameters.root || DEFAULT_ROOT_SELECTOR} not found.`;
+  } else if (removeAttributes || collapseEmptyAttributes) {
+    code = getProcessedHTML(root, parameters);
+  } else {
+    code = root.innerHTML;
+  }
 
   if (removeEmptyComments) {
     code = code.replace(/<!--\s*-->/g, '');
@@ -47,28 +143,20 @@ function getCode(canvas: ParentNode | undefined, parameters: Parameters) {
   return code;
 }
 
-async function prettifyHtml(code: string) {
-  try {
-    return await formatWithPrettier(code, {
-      parser: 'html',
-      plugins: [htmlPlugin],
-      htmlWhitespaceSensitivity: 'ignore',
-    });
-  } catch (error) {
-    console.error('Failed to format HTML with Prettier', error);
-    return code;
-  }
-}
-
 export const withHTML: DecoratorFunction = (storyFn, context) => {
   const emit = useChannel({});
   const parameters = (context.parameters?.html as Parameters | undefined) || {};
 
   useEffect(() => {
-    const timer = window.setTimeout(async () => {
+    if (parameters.disable) {
+      return undefined;
+    }
+
+    // Only the raw HTML is sent; formatting with Prettier happens lazily in the
+    // manager panel, and only while the panel is open.
+    const timer = window.setTimeout(() => {
       const code = getCode(context.canvasElement as ParentNode | undefined, parameters);
-      const prettifiedCode = await prettifyHtml(code);
-      emit(EVENTS.CODE_UPDATE, { code: prettifiedCode, options: parameters });
+      emit(EVENTS.CODE_UPDATE, { code });
     }, 0);
 
     return () => {

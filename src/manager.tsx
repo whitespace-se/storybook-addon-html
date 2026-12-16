@@ -2,6 +2,7 @@ import React from 'react';
 import { addons, types } from 'storybook/manager-api';
 
 import { Panel } from './components/Panel';
+import { PanelTitle } from './components/PanelTitle';
 import { ADDON_ID, PANEL_ID, PARAM_KEY } from './constants';
 
 /**
@@ -14,7 +15,7 @@ addons.register(ADDON_ID, () => {
   // Register a panel
   addons.add(PANEL_ID, {
     type: types.PANEL,
-    title: 'HTML',
+    title: PanelTitle,
     match: ({ viewMode }) => viewMode === 'story',
     render: ({ active }) => <Panel active={active} />,
     paramKey: PARAM_KEY,
