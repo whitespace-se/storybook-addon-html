@@ -1,3 +1,28 @@
+## [9.1.0](https://github.com/whitespace-se/storybook-addon-html/compare/v9.0.0...v9.1.0) (2026-12-16)
+
+
+### Features
+
+* Support Storybook 11 ([#162](https://github.com/whitespace-se/storybook-addon-html/pull/162))
+* Add `panelTitle` parameter to rename the panel tab ([#163](https://github.com/whitespace-se/storybook-addon-html/pull/163))
+* Add `removeAttributes` parameter to strip attributes by name, RegExp or function ([#163](https://github.com/whitespace-se/storybook-addon-html/pull/163))
+* Add `collapseEmptyAttributes` parameter to show empty attributes bare ([#163](https://github.com/whitespace-se/storybook-addon-html/pull/163))
+
+
+### Bug Fixes
+
+* Fall back to the default root when a custom `root` selector isn't found ([#163](https://github.com/whitespace-se/storybook-addon-html/pull/163))
+
+
+### Performance Improvements
+
+* Format HTML lazily in the panel, only while it's open, and no longer bundle Prettier into the preview ([#163](https://github.com/whitespace-se/storybook-addon-html/pull/163))
+
+
+### Other
+
+* Relicense under MIT ([#164](https://github.com/whitespace-se/storybook-addon-html/pull/164))
+
 # [9.0.0](https://github.com/whitespace-se/storybook-addon-html/compare/v8.0.2...v9.0.0) (2026-02-16)
 
 
