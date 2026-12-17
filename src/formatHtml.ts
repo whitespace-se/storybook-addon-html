@@ -3,7 +3,13 @@ type Prettier = {
   htmlPlugin: typeof import('prettier/plugins/html');
 };
 
+type CssPrettier = {
+  format: typeof import('prettier/standalone').format;
+  cssPlugin: typeof import('prettier/plugins/postcss');
+};
+
 let prettierPromise: Promise<Prettier> | undefined;
+let cssPrettierPromise: Promise<CssPrettier> | undefined;
 
 // Prettier is loaded on first use only, so it's never downloaded or parsed
 // unless the HTML panel is actually opened.
@@ -16,6 +22,17 @@ function loadPrettier() {
   );
 
   return prettierPromise;
+}
+
+function loadCssPrettier() {
+  cssPrettierPromise ??= Promise.all([import('prettier/standalone'), import('prettier/plugins/postcss')]).then(
+    ([standalone, cssPlugin]) => ({
+      format: standalone.format,
+      cssPlugin: cssPlugin.default ?? cssPlugin,
+    }),
+  );
+
+  return cssPrettierPromise;
 }
 
 export async function formatHtml(code: string) {
@@ -32,6 +49,23 @@ export async function formatHtml(code: string) {
     });
   } catch (error) {
     console.error('Failed to format HTML with Prettier', error);
+    return code;
+  }
+}
+
+export async function formatCss(code: string) {
+  if (!code.trim()) {
+    return '';
+  }
+
+  try {
+    const { format, cssPlugin } = await loadCssPrettier();
+    return await format(code, {
+      parser: 'css',
+      plugins: [cssPlugin],
+    });
+  } catch (error) {
+    console.error('Failed to format CSS with Prettier', error);
     return code;
   }
 }

@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { Button } from './Button';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
+import { addons } from 'storybook/preview-api';
+import { FORCE_RE_RENDER } from 'storybook/internal/core-events';
+import { EVENTS } from '../constants';
+import type { CodeUpdatePayload } from '../types';
 
 // More on how to set up stories at: https://storybook.js.org/docs/react/writing-stories/introduction#default-export
 const meta: Meta<typeof Button> = {
@@ -34,6 +38,39 @@ export const Primary: Story = {
   args: {
     primary: true,
     label: 'Button',
+  },
+};
+
+export const WithExtractedCSS: Story = {
+  args: {
+    primary: true,
+    label: 'Button with extracted CSS',
+    className: 'storybook-button--with-icon',
+  },
+  parameters: {
+    html: {
+      css: {
+        enabled: true,
+      },
+    },
+  },
+  play: async () => {
+    const channel = addons.getChannel();
+    let css: string | undefined;
+    const onCodeUpdate = (payload: CodeUpdatePayload) => {
+      css = payload.css;
+    };
+    channel.on(EVENTS.CODE_UPDATE, onCodeUpdate);
+    try {
+      channel.emit(FORCE_RE_RENDER);
+      await waitFor(() => {
+        expect(css).toContain('.storybook-button--primary:hover');
+        expect(css).toContain('.storybook-button:focus-visible');
+        expect(css).toContain('.storybook-button--with-icon::before');
+      });
+    } finally {
+      channel.off(EVENTS.CODE_UPDATE, onCodeUpdate);
+    }
   },
 };
 
